@@ -1,8 +1,11 @@
-# -- base -- #
-numpy>=1.21
-scipy>=1.8.0
-scikit-image>=0.23.1
-pandas>=1.5
-
-# -- plotting -- #
-matplotlib>=3.6
+# The workflow's own Python dependencies. The build installs perd-worker
+# itself, so it is not listed here. The list of the original is in
+# docs/UPSTREAM_requirements.txt. The package maad of this repository is found
+# first at run time, and scikit-maad from PyPI brings the same version 1.5.2.
+scikit-maad==1.5.2
+numpy==2.4.1
+scipy==1.18.1
+pandas==3.1.2
+scikit-image==0.26.0
+matplotlib==3.11.2
+pywavelets==1.10.0

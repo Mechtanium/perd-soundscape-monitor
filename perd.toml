@@ -1,0 +1,19 @@
+# PERD's build and Store settings for this workflow.
+# Guide: https://perd.app/docs/workflows/publishing/#compute-class-perdtoml
+
+[compute]
+# small is 2 vCPU and 8 GiB. The method is signal processing with numpy, scipy
+# and scikit-image and needs no GPU. Measured on the session machine,
+# soundscape_indices takes 3 to 4 s for a bundled recording of 60 s in six
+# segments, with a peak of 432 MB for the whole Python process, and 8 s for a
+# file of 60 s at 44.1 kHz (2.6 million records) read in batches. The test
+# that built that file in memory peaked at 2.0 GB, while the operation keeps
+# one array of 32-bit floats per recording. find_events takes about 1 s.
+class = "small"
+
+[workflow]
+summary = "Acoustic biodiversity indices and sound events of field recordings near facilities, with scikit-maad, checked against the stored index tables of the original and scored against manual labels beside an energy benchmark."
+tags = ["oil-and-gas", "environment", "biodiversity", "ecoacoustics", "soundscape", "acoustic-indices", "noise-monitoring"]
+category = "Environment"
+license = "BSD-3-Clause"
+homepage = "https://github.com/Mechtanium/perd-soundscape-monitor"

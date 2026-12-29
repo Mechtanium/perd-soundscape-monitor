@@ -1,139 +1,70 @@
+# Soundscape Monitor
 
-<!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-1-orange.svg?style=flat-square)](#contributors-)
-<!-- ALL-CONTRIBUTORS-BADGE:END -->
-# scikit-maad
+Soundscape Monitor computes acoustic biodiversity indices and finds sound events in field recordings, for example near a well site, a compressor station or a pipeline route. Repeated recordings show changes in biological sound and in man-made noise over time. The workflow is built on [scikit-maad](https://github.com/scikit-maad/scikit-maad) by Juan Sebastián Ulloa, Sylvain Haupert, Juan Felipe Latorre, Thierry Aubin, Jérôme Sueur and the scikit-maad developers, at commit e1727fb, under the BSD 3-Clause licence.
 
-<div align="center">
-    <img src="https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/docs/logo/maad_key_visual_blue.png" alt="scikit-maad logo"/>
-</div>
+## Method
 
-**scikit-maad** is an open source Python package dedicated to the quantitative analysis of environmental audio recordings. This package was designed to 
-1. load and process digital audio, 
-2. segment and find regions of interest, 
-3. compute acoustic features, and 
-4. estimate sound pressure level. 
+The indices follow the published procedure of scikit-maad. A recording is split into segments of 10 s by default. The workflow computes 16 temporal indices from the waveform and 44 spectral indices from a spectrogram with a Hann window of 1024 points and half overlap. Examples are the acoustic complexity index ACI, the normalized difference soundscape index NDSI, the bioacoustic index BI, the acoustic diversity and evenness indices ADI and AEI, the equivalent sound level LEQt and the number of regions of interest nROI. The NDSI compares the energy in the band of man-made noise with the energy in the band of biological sound.
 
-This workflow opens the possibility to scan large audio datasets and use powerful machine learning techniques, allowing to measure acoustic properties and identify key patterns in all kinds of soundscapes.
+$$\mathrm{NDSI} = \frac{B - A}{B + A}$$
 
-[![PyPI version](https://badge.fury.io/py/scikit-maad.svg)](https://badge.fury.io/py/scikit-maad)
-[![Project Status: Active – The project has reached a stable, usable state and is being actively developed.](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
-[![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
-[![DOI](https://zenodo.org/badge/148142520.svg)](https://zenodo.org/badge/latestdoi/148142520)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/Naereen/StrapDown.js/graphs/commit-activity)
-[![Downloads](https://static.pepy.tech/badge/scikit-maad)](https://pepy.tech/project/scikit-maad)
-[![Citation Badge](https://api.juleskreuer.eu/citation-badge.php?doi=10.1111/2041-210X.13711)](https://juleskreuer.eu/projekte/citation-badge/)
-<!--[![Python 3.6](https://img.shields.io/badge/python-3.6-blue.svg)](https://www.python.org/downloads/release/python-360/)-->
+where:
 
-## Operating Systems
+- $A$ is the power in the low band, 0 to 1 kHz by default, where engines and pumps dominate
+- $B$ is the power in the middle band, 1 to 6 kHz by default, where birds and insects dominate
 
-`scikit-maad` seamlessly supports Linux, macOS, and Windows operating systems.
+The event detector of the original removes the median noise in each frequency band of the spectrogram, smooths it, applies a double threshold and keeps connected regions of at least 25 pixels. Its result is a list of boxes in time and frequency.
 
-## Interpreter
+## Operations
 
-The latest version of `scikit-maad` requires one of these interpreters:
+| Operation | Kind | Content |
+| --- | --- | --- |
+| `soundscape_indices` | output stream | 60 indices per segment of a bundled recording or of the user's file, their means, and a check against the stored tables of the original |
+| `find_events` | output stream | Sound events as boxes, the manual labels, and scores against the labels beside the energy benchmark |
+| `reproduce` | output stream | The 240 values of the stored index tables of the original, published and reproduced |
+| `clip_indices` | input stream | The 60 indices of a short clip, from a stream of samples |
+| `live_levels` | two-way stream | The sound level, the temporal entropy and the peak level of live samples, window by window |
+| `describe_recording` | unary | The sampling rate, the duration and the number of labels of a bundled recording |
 
-- Python 3.9, 3.10, 3.11 or 3.12
+The page runs the first three. A first run needs no file, because five recordings of the original come with the workflow. These are a cold forest by day and by night, a rock savanna, a tropical forest in the morning and the song of a spinetail.
 
-## Packages dependency
+## Your own recordings
 
-`scikit-maad` requires these Python packages to run:
+PERD's file manager takes JSON. A recording is a list of records with one sample each, with the fields `time_s` (seconds from the start) and `amplitude` (the sample, between -1 and 1).
 
-- matplotlib >=3.6
-- numpy >= 1.21
-- pandas >= 1.5
-- scikit-image >= 0.23.1
-- scipy >= 1.8
-
-## Installing from PyPI
-
-`scikit-maad` is hosted on PyPI. The easiest way to install the package is using `pip` the standard package installer for Python:
-
-```bash
-$ pip install scikit-maad
+```json
+[{"time_s": 0.0, "amplitude": 0.0012}, {"time_s": 0.0000227, "amplitude": -0.0008}]
 ```
 
-## Quick start
+`tools/to_json.py` makes such a file from a WAV recording, for example `python tools/to_json.py site_a.wav --seconds 60`. A minute at 44.1 kHz gives about 2.6 million records and 100 MB, so short parts work best. The sampling rate must be at least 8 kHz, and the times must be evenly spaced. Set the gain of the recorder and the sensitivity of the microphone in the sidebar, since the levels in dB depend on them. The defaults describe the SM4 recorder of the original, with 42 dB of gain and -35 dBV.
 
-The package is imported as `maad`. To use scikit-maad tools, audio must be loaded as a numpy array. The function `maad.sound.load` is a simple and effective way to load audio from disk. For example, download the [spinetail audio example](https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/data/spinetail.wav) to your working directory. You can load it and then apply any analysis to find regions of interest or characterize your audio signals:
+## Evidence
 
-```python
-from maad import sound, rois
-s, fs = sound.load('spinetail.wav')
-rois.find_rois_cwt(s, fs, flims=(4500,8000), tlen=2, th=0, display=True)
-```
-## For advance users
-### Installing from source
+- **Reproduction.** The original stores 16 temporal and 44 spectral indices of the first 10 s of four recordings in `tests/data`. The workflow computes all 240 values again with the settings of the original's tests, and the largest relative difference is $4.5 \times 10^{-14}$, in the mean of the waveform MEANt. scikit-maad 1.5.2 from PyPI gives the same values. The original's spectrogram detector with a wavelet filter also reproduces its stored table of four trill boxes exactly.
+- **Benchmark.** The event detector is compared with a simple energy detector, which marks the time spans where the energy of the band lies 6 dB above its median. Both are scored against the manual labels of the original by the area that they share with the labelled boxes, on a grid of 10 ms and 50 Hz.
 
-If you are interested in developing new features for `scikit-maad` or working with the latest version, clone and install it:
+| Recording | Detector F1 | Benchmark F1 | Detector F1, time alone | Benchmark F1, time alone |
+| --- | --- | --- | --- | --- |
+| cold_forest_daylight, 160 labels | 0.77 | 0.09 | 0.90 | 0.09 |
+| spinetail, 18 labels | 0.58 | 0.42 | 0.89 | 0.68 |
 
-```bash
-$ git clone https://github.com/scikit-maad/scikit-maad.git
-$ cd scikit-maad
-$ pip install --editable .
-```
+- **Held-out data.** The indices fit nothing to the data. The settings of the event detector come from a gallery example of the original on cold_forest_daylight, so spinetail is the held-out recording, where the margin over the benchmark is smaller. With the band limited to 1 to 12 kHz, the detector loses to the benchmark on spinetail (F1 0.24 against 0.59), so the band matters.
+- **Seeds.** Neither method has random initial weights, so the results do not depend on a seed.
 
-### Running tests
+## Limits
 
-Install the test requirements:
+The indices describe sound and not species. Their link with biodiversity differs between habitats and is debated in the literature, so a change in an index calls for a look at the recordings. Wind, rain and the recorder itself change the indices as well. The labels cover two short recordings, so the scores are a rough guide. No recording near an oil and gas facility has been run through the workflow.
 
-```bash
-$ pip install pytest
-```
+## Data
 
-And run the tests:
+The recordings, the label files and the index tables come from the repository of scikit-maad, which states no terms for them apart from the BSD 3-Clause licence of the code. The workflow does not download recordings from Xeno-Canto. The stored tables in `tests/data` are pickled NumPy arrays, which the workflow never loads. `reference_indices.json` holds their numbers, read from the pickle stream without running it.
 
-```bash
-$ cd scikit-maad
-$ pytest
-```
+## Files
 
-## Examples and documentation
-- See https://scikit-maad.github.io for a complete reference manual and example gallery.
+- `soundscape.py` holds the method and imports without PERD. `workflow.py` holds the operations and `page.py` the page.
+- `maad/` is the package of the original, unchanged. It is found first at run time and equals scikit-maad 1.5.2 from PyPI, apart from a fix of the per-bin spectral SNR and the API key of Xeno-Canto.
+- `docs/UPSTREAM_README.md`, `docs/UPSTREAM_requirements.txt` and `docs/upstream_tests/` are the README, the requirements and the tests of the original.
 
-Runnin all examples requires to install the following packages :
-- `scikit-learn`, a popular Python package for machine learning: [link](https://scikit-learn.org/stable/install.html)
-- `librosa`, a popular package for audio and music analysis: [link](https://librosa.org/doc/latest/install.html)
-- `tqdm`, a package that provides a fast, extensible progress bar for loops and other iterable tasks: [link](https://pypi.org/project/tqdm/)
-  
-- In depth information related to the Multiresolution Analysis of Acoustic Diversity implemented in scikit-maad was published in: Ulloa, J. S., Aubin, T., Llusia, D., Bouveyron, C., & Sueur, J. (2018). [Estimating animal acoustic diversity in tropical environments using unsupervised multiresolution analysis](https://doi.org/10.1016/j.ecolind.2018.03.026). Ecological Indicators, 90, 346–355
+## Citation
 
-## Citing this work
-
-If you find `scikit-maad` usefull for your research, please consider citing it as:
-
-- Ulloa, J. S., Haupert, S., Latorre, J. F., Aubin, T., & Sueur, J. (2021). scikit‐maad: An open‐source and modular toolbox for quantitative soundscape analysis in Python. Methods in Ecology and Evolution, 2041-210X.13711. https://doi.org/10.1111/2041-210X.13711
-
-or use our [citing file](https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/CITATION.bib) for custom citation formats.
-
-## Feedback and contributions
-Improvements and new features are greatly appreciated. If you would like to contribute submitting issues, developing new features or making improvements to `scikit-maad`, please refer to our [contributors guide](https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/CONTRIBUTING.md). 
-To create a positive social atmosphere for our community, we ask contributors to adopt and enforce our [code of conduct](https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/CODE_OF_CONDUCT.md).
-
-## About the project
-In 2018, we began to translate a set of audio processing functions from Matlab to an open-source programming language, namely, Python. These functions provided the necessary tools to replicate the Multiresolution Analysis of Acoustic Diversity (MAAD), a method to estimate animal acoustic diversity using unsupervised learning (Ulloa et al., 2018). We soon realized that Python provided a suitable environment to extend these core functions and to develop a flexible toolbox for our research. During the past few years, we added over 50 acoustic indices, plus a module to estimate the sound pressure level of audio events. Furthermore, we updated, organized, and fully documented the code to make this development accessible to a much wider audience. This work was initiated by [Juan Sebastian Ulloa](https://www.researchgate.net/profile/Juan_Ulloa), supervised by Jérôme Sueur and Thierry Aubin at the [Muséum National d'Histoire Naturelle](http://isyeb.mnhn.fr/fr) and the [Université Paris Saclay](http://neuro-psi.cnrs.fr/) respectively. Python functions have been added by [Sylvain Haupert](https://www.researchgate.net/profile/Sylvain_Haupert), [Juan Felipe Latorre](https://www.researchgate.net/profile/Juan_Latorre_Gil) ([Universidad Nacional de Colombia](https://unal.edu.co/)) and Juan Sebastián Ulloa ([Instituto de Investigación de Recursos Biológicos Alexander von Humboldt](http://www.humboldt.org.co/)). For an updated list of collaborators, check the [contributors list](https://github.com/scikit-maad/scikit-maad/graphs/contributors).
-
-## License
-To support reproducible research, the package is released under the [BSD open-source licence](https://raw.githubusercontent.com/scikit-maad/scikit-maad/production/LICENSE.md), which allows unrestricted redistribution for commercial and private use.
-
-## Contributors ✨
-
-Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
-
-<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
-<!-- prettier-ignore-start -->
-<!-- markdownlint-disable -->
-<table>
-  <tbody>
-    <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/rpetrovska"><img src="https://avatars.githubusercontent.com/u/76253379?v=4?s=100" width="100px;" alt="rpetrovska"/><br /><sub><b>rpetrovska</b></sub></a><br /><a href="https://github.com/scikit-maad/scikit-maad/issues?q=author%3Arpetrovska" title="Bug reports">🐛</a></td>
-    </tr>
-  </tbody>
-</table>
-
-<!-- markdownlint-restore -->
-<!-- prettier-ignore-end -->
-
-<!-- ALL-CONTRIBUTORS-LIST:END -->
-
-This project follows the [all-contributors](https://github.com/all-contributors/all-contributors) specification. Contributions of any kind welcome!
+Ulloa, J. S., Haupert, S., Latorre, J. F., Aubin, T. and Sueur, J. (2021). scikit-maad, an open-source and modular toolbox for quantitative soundscape analysis in Python. Methods in Ecology and Evolution. https://doi.org/10.1111/2041-210X.13711
